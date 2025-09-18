@@ -1,0 +1,200 @@
+# GPS Haritalama Sistemi - Kurulum ve Kullanım
+
+## 🔧 Sistem Gereksinimleri
+
+### Ubuntu/Debian İçin:
+```bash
+sudo apt update
+sudo apt install -y \
+    build-essential \
+    cmake \
+    libopencv-dev \
+    libeigen3-dev \
+    libsqlite3-dev \
+    pkg-config \
+    git
+```
+
+### CentOS/RHEL İçin:
+```bash
+sudo yum install -y \
+    gcc-c++ \
+    cmake \
+    opencv-devel \
+    eigen3-devel \
+    sqlite-devel \
+    pkgconfig \
+    git
+```
+
+## 📦 MAVLink Headers İndirme
+
+```bash
+# Proje dizininde MAVLink headers'ı indir
+git clone https://github.com/mavlink/c_library_v2.git mavlink
+cd mavlink
+git checkout master
+cd ..
+```
+
+## 🏗️ Derleme İşlemi
+
+```bash
+# Build dizini oluştur
+mkdir build && cd build
+
+# CMake ile configure et
+cmake ..
+
+# Derle (4 thread ile)
+make -j4
+
+# Executable oluşturuldu: ./mapping_system
+```
+
+## 🚀 Kullanım Senaryoları
+
+### 1. **Simülatör Modunda Test**
+```bash
+# Test için simülatör kullan
+./mapping_system --simulator
+```
+
+**Çıktı:**
+```
+GPS Haritalama ve Rota Planlama Sistemi
+Çıkmak için ESC tuşuna basın.
+*** SİMÜLATÖR MODU ***
+Haritalama sistemi başlatıldı. Rota ID: 1728945123456
+Konum kaydedildi: Lat=41.454646, Lon=31.767730, Grid=(30,30)
+Simülatör çalışıyor... (1 saniye)
+```
+
+### 2. **Gerçek MAVLink ile Kullanım**
+
+#### 2a. Mission Planner/QGroundControl ile:
+```bash
+# Mission Planner MAVLink output: UDP 127.0.0.1:14550
+./mapping_system
+```
+
+#### 2b. ArduPilot SITL ile:
+```bash
+# Terminal 1: ArduPilot SITL başlat
+cd ardupilot/ArduCopter
+sim_vehicle.py -v ArduCopter --map --console --out 127.0.0.1:14550
+
+# Terminal 2: Mapping sistem başlat
+./mapping_system
+```
+
+#### 2c. Gerçek Araç ile (Telemetry Radio):
+```bash
+# /dev/ttyUSB0 üzerinden MAVProxy
+mavproxy.py --master=/dev/ttyUSB0 --baudrate=57600 --out=127.0.0.1:14550
+
+# Mapping sistem
+./mapping_system
+```
+
+**Gerçek MAVLink Çıktısı:**
+```
+GPS Haritalama ve Rota Planlama Sistemi
+Çıkmak için ESC tuşuna basın.
+*** GERÇEK MAVLink MODU ***
+MAVLink bağlantısı kuruldu - 127.0.0.1:14550
+MAVLink bağlantısı kuruldu. GPS verisi bekleniyor...
+MAVLink GPS alindi: Lat=41.454652, Lon=31.767735, Hdg=45.2°
+GPS RAW - Satellites: 12, Fix: 3
+Konum kaydedildi: Lat=41.454652, Lon=31.767735, Grid=(30,30)
+MAVLink sistemi çalışıyor... (1 saniye)
+```
+
+## 📊 Çıktı Dosyaları
+
+### **1. SQLite Veritabanı** (`mapping_data.db`)
+```sql
+-- Veritabanını incele
+sqlite3 mapping_data.db
+
+.schema
+-- routes, waypoints, grid_coverage tabloları
+
+SELECT COUNT(*) FROM waypoints;
+-- Toplam waypoint sayısı
+
+SELECT grid_x, grid_y, visit_count FROM grid_coverage ORDER BY visit_count DESC LIMIT 10;
+-- En çok ziyaret edilen gridler
+```
+
+### **2. CSV Export** (`current_route.csv`)
+```csv
+lat,lon,timestamp,heading,speed
+41.45464620,31.76773040,1728945123.456,0.000,2.000
+41.45464651,31.76773535,1728945123.556,15.200,2.100
+```
+
+## 🎮 Klavye Kontrolleri
+
+- **ESC**: Programı sonlandır ve rotayı kaydet
+- **Pencere kapatma**: Veri kaybı olmadan çıkış
+
+## 🔍 Hata Ayıklama
+
+### **MAVLink Bağlantı Problemleri:**
+```bash
+# Port kontrol et
+netstat -an | grep 14550
+
+# MAVLink mesajları dinle
+mavproxy.py --master=127.0.0.1:14550 --out=127.0.0.1:14551
+```
+
+### **GPS Verisi Gelmiyor:**
+```
+GPS verisi alınamıyor. Bağlantıyı kontrol edin...
+```
+**Çözüm:**
+- MAVLink source aktif mi kontrol et
+- Port numarası doğru mu? (14550)
+- GPS fix var mı kontrol et
+
+### **OpenCV Penceresi Açılmıyor:**
+```bash
+# X11 forwarding SSH için
+ssh -X username@hostname
+
+# Display kontrol et
+echo $DISPLAY
+```
+
+## 📈 Performans Optimizasyonu
+
+### **Yüksek Frekans GPS için:**
+```cpp
+// Constants.h içinde
+static constexpr double UPDATE_INTERVAL = 0.05; // 20Hz
+static constexpr double MIN_DISTANCE_TO_SAVE = 0.2; // 20cm
+```
+
+### **Büyük Alanlar için:**
+```cpp
+static constexpr double DELTA = 0.001; // 2x büyük alan
+static constexpr int GRID_SIZE = 10;   // Daha detaylı grid
+```
+
+## 🚗 Gerçek Araç Entegrasyonu
+
+### **PX4/ArduPilot ile:**
+1. Telemetry radio bağlantısı kur
+2. MAVProxy ile UDP bridge oluştur
+3. Mapping system başlat
+4. Aracı manuel/oto pilot ile hareket ettir
+
+### **ROS ile Entegrasyon:**
+```bash
+# ROS MAVLink bridge
+rosrun mavros mavros_node _fcu_url:=serial:///dev/ttyUSB0:57600 _gcs_url:=udp://@127.0.0.1:14550
+```
+
+Bu kurulum ile gerçek MAVLink GPS verilerini alıp, filtreleyip, veritabanına kaydederek profesyonel haritalama yapabilirsiniz! 🗺️

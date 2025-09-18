@@ -1,0 +1,14 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "name": "hedef" },
+      "geometry": {
+        "type": "Point",
+       "coordinates": [31.7676504,41.4545028]
+       
+      }
+    }
+  ]
+}
