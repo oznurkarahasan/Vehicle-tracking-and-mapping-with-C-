@@ -35,7 +35,8 @@ sudo apt-get install -y cmake libopencv-dev libeigen3-dev libsqlite3-dev build-e
 2. Clone and build the project:
 
 ```bash
-git clone [repo-url]
+git clone https://github.com/oznurkarahasan/Vehicle-tracking-and-mapping-with-C-.git
+cd Vehicle-tracking-and-mapping-with-C
 cd aractakip
 mkdir build
 cd build
